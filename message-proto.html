@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>话本 · 互动通知原型</title>
+<style>
+  :root {
+    --ink: #222;
+    --muted: #b0b0b4;
+    --bg: #f3f5f8;
+    --blue: #4aa3ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 24px 20px 36px;
+    background: #eceae6;
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  }
+  body.night { background: #1b1d22; }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #4c8dff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .brief {
+    width: 280px; flex: none; position: sticky; top: 24px;
+    background: #fff; border-radius: 20px; padding: 18px 16px; border: 1px solid #e6e1d8;
+  }
+  .brief h1 { margin: 0 0 8px; font-size: 18px; }
+  .brief p, .brief li { color: #6d675f; font-size: 13px; line-height: 1.6; }
+  .brief p { margin: 0 0 12px; }
+  .brief ul { margin: 0; padding-left: 18px; }
+
+  .device {
+    position: relative; width: 390px; height: min(844px, calc(100vh - 40px)); min-height: 700px; flex: none;
+    padding: 10px; border-radius: 46px; background: #111;
+    box-shadow: 0 0 0 1px #2a2a2a, 0 24px 60px rgba(0,0,0,.28);
+  }
+  .device::before, .device::after { content: ""; position: absolute; width: 3px; background: #3a3a3a; }
+  .device::before { left: -3px; top: 118px; height: 26px; border-radius: 2px 0 0 2px; box-shadow: 0 42px 0 #3a3a3a, 0 84px 0 #3a3a3a; }
+  .device::after { right: -3px; top: 168px; height: 58px; border-radius: 0 2px 2px 0; }
+  .screen { height: 100%; border-radius: 36px; overflow: hidden; background: var(--bg); position: relative; display: flex; flex-direction: column; }
+  .status {
+    flex: none; height: 48px; display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 22px 8px; font-size: 15px; font-weight: 700; background: #d7e8f7; position: relative;
+  }
+  .status.plain { background: #fff; }
+  .island {
+    position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+    width: 118px; height: 32px; border-radius: 18px; background: #111; color: #fff;
+    display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; font-weight: 650;
+  }
+  .island .logo { width: 16px; height: 16px; border-radius: 4px; background: #ff8a1e; display: grid; place-items: center; font-size: 9px; }
+  .stage { flex: 1; min-height: 0; position: relative; }
+  .view { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .scroller { flex: 1; overflow: auto; scrollbar-width: none; }
+  .scroller::-webkit-scrollbar { width: 0; }
+  .home-wrap { background: #fff; padding-top: 6px; }
+  .home-ind { width: 120px; height: 4px; border-radius: 3px; background: #111; margin: 0 auto 8px; }
+
+  .topbar { height: 44px; display: flex; align-items: center; padding: 0 6px; background: #fff; flex: none; position: relative; }
+  .topbar h1 { margin: 0; flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+  .icon { width: 36px; height: 36px; border: 0; background: transparent; display: grid; place-items: center; padding: 0; color: #333; }
+  .icon svg { width: 20px; height: 20px; }
+
+  .mine { background: #f2f3f5; }
+  .mine .scroller { background: #f2f3f5; }
+  .mine-top { background: linear-gradient(#d7e8f7 0%, #deebf6 62%, #f2f3f5 100%); }
+  .mine-body { background: #f2f3f5; padding: 4px 0 8px; }
+  .profile { display: flex; align-items: center; gap: 12px; padding: 6px 16px 10px; }
+  .avatar { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; background: #f4d7c8; flex: none; }
+  .avatar img, .thumb img, .thumb svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .profile b { display: block; font-size: 18px; }
+  .profile small { color: #9aa3ad; font-size: 12px; }
+  .profile .go { margin-left: auto; color: #7eb6ff; font-size: 22px; border: 0; background: transparent; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 8px 8px 14px; }
+  .stats b { display: block; font-size: 22px; font-weight: 650; }
+  .stats span { color: #9aa3ad; font-size: 12px; }
+  .vip {
+    margin: 0 12px 10px; border-radius: 14px; padding: 12px 12px 10px;
+    background: linear-gradient(90deg, #ffe7b8, #ffd089); color: #8a5a12;
+  }
+  .vip-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .vip p { margin: 0; font-size: 13px; font-weight: 650; }
+  .vip button { border: 0; border-radius: 14px; height: 28px; padding: 0 10px; background: #fff4dc; color: #c07818; font-size: 12px; }
+  .vip-perks { display: flex; gap: 12px; margin-top: 8px; font-size: 11px; color: #a56b1c; }
+  .entries { margin: 0 12px 10px; background: #fff; border-radius: 16px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 14px 4px 12px; }
+  .entries button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #333; padding: 0; }
+  .eico { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; position: relative; color: #fff; }
+  .eico svg { width: 22px; height: 22px; }
+  .eico.income { background: #ff9a3c; }
+  .eico.interact { background: #f5c84a; }
+  .eico.role { background: #3ec6c0; }
+  .eico.notice { background: #4aa3ff; }
+  .menu { margin: 0 12px 10px; background: #fff; border-radius: 16px; overflow: hidden; }
+  .menu .rowbtn { padding: 14px; }
+  .rowbtn {
+    width: 100%; border: 0; background: #fff; display: flex; align-items: center; gap: 12px;
+    padding: 14px; text-align: left; color: inherit;
+  }
+  .rowbtn + .rowbtn { border-top: 1px solid #f2f2f4; }
+  .mico { width: 22px; height: 22px; display: grid; place-items: center; color: #7aa0c8; flex: none; }
+  .mico svg { width: 20px; height: 20px; }
+  .rowbtn b { display: block; font-size: 15px; font-weight: 550; }
+  .hint { margin-left: auto; color: #7eb6ff; font-size: 13px; }
+  .rowbtn .chev { color: #d0d0d4; margin-left: 6px; }
+  .switch { margin-left: auto; width: 46px; height: 28px; border-radius: 14px; background: #e6e8ec; position: relative; border: 0; }
+  .switch i { position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .switch.on { background: #4aa3ff; }
+  .switch.on i { left: 20px; }
+  .tabbar { flex: none; height: 56px; background: #fff; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #eef1f4; }
+  .tabbar button { border: 0; background: transparent; color: #9aa3ad; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; }
+  .tabbar button.on { color: #4aa3ff; }
+  .tabbar svg { width: 20px; height: 20px; }
+  .dot { position: absolute; top: 8px; right: 22px; width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; }
+
+  .hub { padding: 12px 12px 24px; }
+  .cats {
+    display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; flex: none;
+    padding: 14px 4px 12px;
+  }
+  .cats button {
+    border: 0; background: transparent; display: flex; flex-direction: column; align-items: center;
+    gap: 6px; color: #333; font-size: 12px; padding: 0;
+  }
+  .qico {
+    width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  }
+  .qico svg { width: 22px; height: 22px; }
+  .qico.star { background: #fff4d8; color: #f0c14a; }
+  .qico.chat { background: #fff1dc; color: #f0a03a; }
+  .qico.heart { background: #ffe6ec; color: #ff6b8a; }
+  .qico.more { background: #e5f8f4; color: #3cb8a4; }
+  .subtabs {
+    display: flex; background: #fff; flex: none; border-bottom: 1px solid #f1f1f3;
+  }
+  .subtabs button {
+    flex: 1; height: 42px; border: 0; background: transparent; color: #8a8a8e;
+    font-size: 14px; position: relative; padding: 0;
+  }
+  .subtabs button.on { color: #222; font-weight: 650; }
+  .subtabs button.on::after {
+    content: ""; position: absolute; left: 50%; bottom: 0; width: 22px; height: 3px;
+    border-radius: 2px; background: #111; transform: translateX(-50%);
+  }
+  .subtabs .lab { position: relative; display: inline-block; }
+  .subtabs .rnum {
+    position: absolute; top: -8px; left: calc(100% + 2px);
+    min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 8px; background: #ff3b30; color: #fff;
+    font-size: 10px; line-height: 16px; font-weight: 700; text-align: center;
+  }
+  .badge {
+    position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 8px; background: #ff3b30; color: #fff; font-size: 10px; line-height: 16px; font-weight: 700;
+  }
+  .push { margin: 0 0 10px; background: #fff; border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 8px; }
+  .push .bell { color: #ff8f2a; }
+  .push span { flex: 1; font-size: 12px; color: #666; white-space: nowrap; }
+  .push button { border: 0; background: #ff8f2a; color: #fff; border-radius: 14px; height: 28px; padding: 0 12px; font-size: 12px; }
+  .listcard { background: #fff; border-radius: 16px; overflow: hidden; margin-bottom: 10px; }
+  .rico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #eef4ff; color: #5b8def; }
+  .rico svg { width: 18px; height: 18px; }
+  .rowbtn small { display: block; color: #c0c0c4; font-size: 12px; margin-top: 2px; }
+
+  .feed { background: #fff; }
+  .item { display: flex; gap: 10px; padding: 12px 14px; background: #fff; border: 0; width: 100%; text-align: left; color: inherit; align-items: flex-start; }
+  .item + .item { border-top: 1px solid #f1f1f3; }
+  .ava { width: 44px; height: 44px; border-radius: 50%; flex: none; overflow: hidden; position: relative; background: #dfe6ee; }
+  .ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ava .ph { width: 100%; height: 100%; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 700; }
+  .ava .mark { position: absolute; right: -1px; bottom: -1px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid #fff; color: #fff; }
+  .ava .mark.like { background: #ff5b8a; }
+  .ava .mark.star { background: #f0c14a; }
+  .ava .mark svg { width: 9px; height: 9px; }
+  .body { flex: 1; min-width: 0; padding-top: 1px; }
+  .name { font-size: 15px; font-weight: 700; }
+  .time { color: #c0c0c4; font-size: 12px; font-weight: 500; margin-left: 6px; }
+  .desc { margin-top: 3px; color: #b0b0b4; font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .thumb { width: 52px; height: 52px; border-radius: 8px; flex: none; overflow: hidden; background: #f3f6f4; }
+  .empty { padding: 72px 24px; text-align: center; color: #b0b0b4; font-size: 13px; background: #fff; }
+  .toast {
+    position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%);
+    background: rgba(0,0,0,.78); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px;
+    opacity: 0; pointer-events: none; transition: .2s; z-index: 20; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+  .placeholder { padding: 80px 24px; text-align: center; color: #999; }
+
+  .screen.dark, .screen.dark .view, .screen.dark .feed, .screen.dark .item, .screen.dark .menu, .screen.dark .entries, .screen.dark .listcard, .screen.dark .cats, .screen.dark .subtabs, .screen.dark .push, .screen.dark .topbar, .screen.dark .tabbar, .screen.dark .home-wrap, .screen.dark .rowbtn {
+    background: #1c1f26; color: #e8eaed;
+  }
+  .screen.dark .mine, .screen.dark .mine .scroller, .screen.dark .mine-top, .screen.dark .mine-body { background: #1c1f26; }
+  .screen.dark .status, .screen.dark .status.plain { background: #1c1f26; color: #fff; }
+  .screen.dark .desc, .screen.dark .time, .screen.dark small, .screen.dark .stats span { color: #8b919a; }
+  .screen.dark .item + .item, .screen.dark .rowbtn + .rowbtn, .screen.dark .tabbar, .screen.dark .subtabs { border-color: #2a2e36; }
+  .screen.dark .cats button { color: #e8eaed; }
+  .screen.dark .subtabs button { color: #8b919a; }
+  .screen.dark .subtabs button.on { color: #e8eaed; }
+  .screen.dark .subtabs button.on::after { background: #e8eaed; }
+
+  @media (max-width: 820px) {
+    body { flex-direction: column; align-items: center; }
+    .brief { width: min(390px, 100%); position: static; }
+    .device { height: 780px; }
+  }
+</style>
+</head>
+<body>
+<aside class="brief">
+  <h1>互动通知原型</h1>
+  <p>通知上方的收藏、打卡、关注、鲜花已迁到互动。通知里只留官方、编辑和有人@你。</p>
+  <ul>
+    <li>互动：点赞收藏、评论、关注、更多。</li>
+    <li>点赞收藏和评论：书籍、社区、角色广场，横排文字切换，未读红点带数字，当前项下方黑横杠。书籍评论里含 cosplay。</li>
+    <li>更多：标签、评分、我发出的。</li>
+  </ul>
+</aside>
+
+<div class="device">
+  <div class="screen" id="screen">
+    <div class="status" id="statusBar">
+      <span>15:19</span>
+      <div class="island" aria-hidden="true"><span class="logo">话</span>待支付</div>
+      <div class="status-icons" aria-hidden="true">
+        <svg viewBox="0 0 18 12" width="16" height="11"><rect x="0" y="7.5" width="3" height="4.5" rx=".4" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx=".4" fill="currentColor"/><rect x="10" y="2.5" width="3" height="9.5" rx=".4" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx=".4" fill="currentColor"/></svg>
+        <svg viewBox="0 0 16 12" width="14" height="11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 4.8a9 9 0 0 1 14 0"/><path d="M3.4 7.4a5.4 5.4 0 0 1 9.2 0"/><path d="M8 10.2h0" stroke-width="2.4"/></svg>
+        <svg viewBox="0 0 27 13" width="22" height="11"><rect x=".6" y=".6" width="22" height="11.8" rx="2.4" fill="none" stroke="currentColor"/><rect x="2.2" y="2.2" width="16" height="8.6" rx="1" fill="currentColor"/></svg>
+      </div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="home-wrap"><div class="home-ind"></div></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div>
+
+<script>
+const CAT = "assets/personas/容礼.png";
+const LIKE_SRC = ["书籍", "社区", "角色广场"];
+const MORE_SRC = ["标签", "评分", "我发出的"];
+const LIKECOLLECT = [
+  { name: "晨狂偷吃你家贡品", time: "15:18", kind: "collect", src: "社区", title: "花心坏女人你去教堂忏悔又看上了大奶子神父", cover: "photo", photo: true },
+  { name: "我为歌狂jyq", time: "15:17", kind: "like", src: "社区", title: "弯掰直|穿成耽美文女配后你跑路，却被攻受夹心", cover: "egg", photo: true },
+  { name: "清爽咖啡", time: "15:14", kind: "like", src: "社区", title: "花心坏女人你去教堂忏悔又看上了大奶子神父", cover: "egg", photo: true },
+  { name: "其实奶盖", time: "15:08", kind: "like", src: "社区", title: "弯掰直|穿成耽美文女配后你跑路，却被攻受夹心", cover: "egg", photo: false },
+  { name: "路过开心子", time: "15:08", kind: "like", src: "社区", title: "弯掰直|穿成耽美文女配后你跑路，却被攻受夹心", cover: "egg", photo: false },
+  { name: "风熏小菜鸡", time: "15:08", kind: "like", src: "社区", title: "弯掰直|穿成耽美文女配后你跑路，却被攻受夹心", cover: "egg", photo: true },
+  { name: "版权开放迪斯尼", time: "14:56", kind: "like", src: "社区", title: "【人机恋】当你决定回归现实后被居家囚/禁了（上）", cover: "egg", photo: true },
+  { name: "爆米花妹薯条", time: "14:55", kind: "like", src: "社区", title: "弯掰直|穿成耽美文女配后你跑路，却被攻受夹心", cover: "egg", photo: false },
+  { name: "可米收藏家", time: "09:18", kind: "collect", src: "书籍", title: "《山河入梦》", cover: "book", photo: false },
+  { name: "慢慢的好运", time: "09:58", kind: "checkin", src: "书籍", title: "给你的作品打卡了第 7 天", cover: "book", photo: false },
+  { name: "沉沦中的美", time: "09:40", kind: "flower", src: "书籍", title: "给您的作品赠送了10朵鲜花", cover: "book", photo: false },
+  { name: "金币花客", time: "09:28", kind: "flower", src: "书籍", title: "使用金币兑换5朵鲜花赠送，金币分成0.4已到账", cover: "book", photo: false },
+  { name: "阿梨", time: "10:05", kind: "like", src: "角色广场", title: "今晚还继续刚才那个故事吗？", cover: "role", photo: true }
+];
+const COMMENTS = [
+  { name: "林间晚星", time: "10:48", kind: "comment", src: "书籍", title: "双生子那段我反复看了三遍，求加更。", cover: "book", photo: true },
+  { name: "小周", time: "10:12", kind: "cosplay", src: "书籍", title: "沈宴：这雨还要下多久。", cover: "book", photo: false },
+  { name: "只想睡觉", time: "昨天", kind: "comment", src: "社区", title: "这句好会，求加更", cover: "egg", photo: false },
+  { name: "阿梨", time: "10:05", kind: "comment", src: "角色广场", title: "今晚还继续刚才那个故事吗？", cover: "role", photo: true }
+];
+const FOLLOW = [
+  { name: "只求与伊人", time: "10:10", kind: "follow", title: "关注了你" },
+  { name: "林晚", time: "09:12", kind: "follow", title: "关注了您~" }
+];
+const MORE = {
+  标签: [{ name: "北北", time: "09:50", kind: "tag", title: "在您的作品上添加了新标签“甜宠”", cover: "book", photo: false }],
+  评分: [{ name: "青禾", time: "09:36", kind: "score", title: "评价了你的作品：9.0分", cover: "book", photo: true }],
+  我发出的: [{ name: "要素素质有芝士", time: "11:08", kind: "comment", title: "评论了《春潮》：第三章的雨写得很准。", cover: "book", photo: false }]
+};
+const LISTS = {
+  official: [{ name: "系统管理员", time: "10:02", kind: "official", title: "审核结果通知：评论因涉嫌违规已被屏蔽。" }],
+  editor: [{ name: "话本编辑", time: "昨天", kind: "editor", title: "《山河入梦》已进入编辑评估，请保持更新。" }],
+  mention: [
+    { name: "只想睡觉", time: "昨天", kind: "mention", title: "这句好会，@作者 求加更" },
+    { name: "阿夏", time: "昨天", kind: "mention", title: "在评论@中提到了你，快去看看吧" }
+  ],
+  income: [
+    { name: "阿宁", time: "16:20", kind: "income", title: "打赏了20金币 《山河入梦》" },
+    { name: "青禾", time: "昨天", kind: "income", title: "为你的书开通了会员，收益12元已到账" }
+  ]
+};
+
+let page = "mine";
+let tab = "mine";
+let likeSrc = "社区";
+let commentSrc = "书籍";
+let moreSrc = "标签";
+const likeUnread = { 书籍: 4, 社区: 8, 角色广场: 1 };
+const commentUnread = { 书籍: 2, 社区: 1, 角色广场: 1 };
+const moreUnread = { 标签: 1, 评分: 1, 我发出的: 0 };
+let night = false;
+let toastTimer = 0;
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 1500);
+}
+function iconBack() {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 5 8 12l7 7"/></svg>`;
+}
+function eggCover() {
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="#f3f6f1"/><ellipse cx="26" cy="29" rx="16" ry="13" fill="#ffe14d"/><ellipse cx="18" cy="25" rx="4.2" ry="5.2" fill="#35cfc0"/><ellipse cx="34.5" cy="27" rx="3.6" ry="4.6" fill="#35cfc0"/><circle cx="22.2" cy="30.2" r="1.5" fill="#2b2b2b"/><circle cx="30.4" cy="30.2" r="1.5" fill="#2b2b2b"/><path d="M23.2 34.2c1.8 1.8 4.6 1.8 6.4 0" fill="none" stroke="#d4a017" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+}
+function photoCover() {
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="#2c3340"/><circle cx="16" cy="20" r="7" fill="#d7b39a"/><circle cx="30" cy="18" r="8" fill="#c48b74"/><circle cx="40" cy="22" r="6" fill="#e0c2a8"/><rect x="6" y="30" width="18" height="18" rx="6" fill="#4a5d78"/><rect x="22" y="28" width="20" height="20" rx="7" fill="#6a4b5c"/><rect x="36" y="31" width="14" height="17" rx="6" fill="#3f6b62"/></svg>`;
+}
+function bookCover() {
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="#eef3ea"/><rect x="14" y="10" width="24" height="32" rx="2" fill="#7aa36a"/><rect x="18" y="16" width="16" height="2" fill="#eef3ea"/><rect x="18" y="21" width="12" height="2" fill="#eef3ea"/></svg>`;
+}
+function roleCover() {
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" fill="#eef6f6"/><circle cx="26" cy="20" r="8" fill="#3ec6c0"/><path d="M12 42c2.4-8 8-12 14-12s11.6 4 14 12" fill="#3ec6c0"/></svg>`;
+}
+function coverHtml(kind) {
+  if (kind === "photo") return photoCover();
+  if (kind === "book") return bookCover();
+  if (kind === "role") return roleCover();
+  return eggCover();
+}
+function mark(kind) {
+  if (kind === "collect") return `<i class="mark star"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.6 14.4 9l5.8.5-4.4 3.8 1.4 5.6L12 16.6 6.8 18.9l1.4-5.6L3.8 9.5 9.6 9z"/></svg></i>`;
+  if (kind === "like") return `<i class="mark like"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-9.1C5 8 7 6.2 9.2 6.2c1.3 0 2.4.6 2.8 1.6.4-1 1.5-1.6 2.8-1.6C17 6.2 19 8 19 10.9 19 15.6 12 20 12 20z"/></svg></i>`;
+  return "";
+}
+function verb(item) {
+  if (item.kind === "like") return item.src === "书籍" ? "点赞了你的作品：" : "点赞了你的文字：";
+  if (item.kind === "collect") return item.src === "书籍" ? "收藏了你的作品：" : "收藏了你的文字：";
+  if (item.kind === "cosplay") return "cos了你的角色：";
+  if (item.kind === "comment" && item.name !== "要素素质有芝士") return item.src === "书籍" ? "评论了你的作品：" : "评论了你的文字：";
+  return "";
+}
+function avatar(item) {
+  if (item.photo) return `<img src="${CAT}" alt="">`;
+  const colors = ["#d0d5dc", "#c9846a", "#7aa0c8", "#b07a96", "#5b8f86"];
+  const color = colors[item.name.length % colors.length];
+  return `<span class="ph" style="background:${color}">${item.name.slice(0, 1)}</span>`;
+}
+function row(item) {
+  const showThumb = Boolean(item.cover);
+  return `<button class="item" type="button" data-toast="打开这条消息">
+    <div class="ava">${avatar(item)}${mark(item.kind)}</div>
+    <div class="body">
+      <div class="name">${item.name}<span class="time">${item.time}</span></div>
+      <div class="desc">${verb(item)}${item.title}</div>
+    </div>
+    ${showThumb ? `<div class="thumb">${coverHtml(item.cover)}</div>` : ""}
+  </button>`;
+}
+function tabsBar(names, current, attr, unread) {
+  return `<div class="subtabs">${names.map(name => `<button type="button" data-${attr}="${name}" class="${current === name ? "on" : ""}"><span class="lab">${name}${unread[name] && current !== name ? `<i class="rnum">${unread[name]}</i>` : ""}</span></button>`).join("")}</div>`;
+}
+function hasUnread(map) {
+  return Object.values(map).some(n => n > 0);
+}
+function unreadSum(map) {
+  return Object.values(map).reduce((sum, n) => sum + n, 0);
+}
+function tabbar() {
+  const tabs = [
+    ["home", "首页", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11.5 12 5l8 6.5V20H4z"/></svg>`],
+    ["shelf", "书架", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 5h9a2 2 0 0 1 2 2v13H8a2 2 0 0 0-2 2V5z"/><path d="M6 20h11"/></svg>`],
+    ["plaza", "角色广场", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg>`],
+    ["write", "写作", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>`],
+    ["mine", "我的", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.2-3.2 3.6-5 7-5s5.8 1.8 7 5"/></svg>`]
+  ];
+  return `<div class="tabbar">${tabs.map(([id, label, ic]) => `<button type="button" data-tab="${id}" class="${tab === id ? "on" : ""}">${ic}<span>${label}</span>${id === "mine" ? `<i class="dot"></i>` : ""}</button>`).join("")}</div>`;
+}
+
+function minePage() {
+  return `<div class="view mine">
+    <div class="scroller">
+      <div class="mine-top">
+      <div class="profile">
+        <div class="avatar"><img src="${CAT}" alt=""></div>
+        <div><b>要素素质有芝士</b><small>ID: 136579549</small></div>
+        <button class="go" type="button" data-toast="个人主页">›</button>
+      </div>
+      <div class="stats">
+        <div><b>0</b><span>体力值</span></div>
+        <div><b>200</b><span>泡泡币</span></div>
+        <div><b>0</b><span>我的收入</span></div>
+      </div>
+      <div class="vip">
+        <div class="vip-top"><p>会员尊享全站无广告　免费阅读</p><button type="button" data-toast="立即开通">立即开通</button></div>
+        <div class="vip-perks"><span>AD 免广告</span><span>无限体力</span><span>抢先阅读</span></div>
+      </div>
+      </div>
+      <div class="mine-body">
+      <div class="entries">
+        <button type="button" data-go="income"><span class="eico income"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M8 7V6a4 4 0 0 1 8 0v1"/></svg></span>收益</button>
+        <button type="button" data-go="interact"><span class="eico interact"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 6h14v9H9l-4 3V6z"/></svg><i class="badge">24</i></span>互动</button>
+        <button type="button" data-toast="角色"><span class="eico role"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19c1.1-3.2 3.4-5 6.5-5s5.4 1.8 6.5 5"/></svg></span>角色</button>
+        <button type="button" data-go="notify"><span class="eico notice"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>通知</button>
+      </div>
+      <div class="menu">
+        <button class="rowbtn" type="button" data-toast="充值金币"><span class="mico">¥</span><span><b>充值金币</b></span><span class="chev">›</span></button>
+      </div>
+      <div class="menu">
+        <button class="rowbtn" type="button" data-toast="AI实验"><span class="mico">AI</span><span><b>AI实验</b></span><span class="hint">好玩有趣</span><span class="chev">›</span></button>
+        <button class="rowbtn" type="button" data-toast="社区"><span class="mico">社</span><span><b>社区</b></span><span class="hint">图文社区</span><span class="chev">›</span></button>
+        <button class="rowbtn" type="button" data-toast="征文活动"><span class="mico">文</span><span><b>征文活动</b></span><span class="hint">有奖征文</span><span class="chev">›</span></button>
+      </div>
+      <div class="menu">
+        <button class="rowbtn" type="button" id="nightBtn"><span class="mico">夜</span><span><b>夜间模式</b></span><span class="switch${night ? " on" : ""}"><i></i></span></button>
+        <button class="rowbtn" type="button" data-toast="网编专区"><span class="mico">编</span><span><b>网编专区</b></span><span class="chev">›</span></button>
+        <button class="rowbtn" type="button" data-toast="设置"><span class="mico">设</span><span><b>设置</b></span><span class="chev">›</span></button>
+      </div>
+      </div>
+    </div>
+    ${tabbar()}
+  </div>`;
+}
+
+function notifyPage() {
+  return `<div class="view">
+    <div class="topbar"><button class="icon" data-back aria-label="返回">${iconBack()}</button><h1>其他通知</h1><span class="icon"></span></div>
+    <div class="scroller hub">
+      <div class="push"><span class="bell">🔔</span><span>开启通知，不错过每一条互动消息！</span><button type="button" data-toast="已开启通知">开启</button></div>
+      <div class="listcard">
+        <button class="rowbtn" type="button" data-go="official"><span class="rico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9z"/></svg></span><span><b>官方消息</b><small>点击查看详情</small></span><span class="chev">›</span></button>
+        <button class="rowbtn" type="button" data-go="editor"><span class="rico">编</span><span><b>编辑消息</b><small>点击查看详情</small></span><span class="chev">›</span></button>
+        <button class="rowbtn" type="button" data-go="mention"><span class="rico">@</span><span><b>有人@你</b><small>点击查看详情</small></span><span class="chev">›</span></button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function interactPage() {
+  const list = LIKECOLLECT.filter(item => item.src === "社区" && (item.kind === "like" || item.kind === "collect"));
+  return `<div class="view">
+    <div class="topbar">
+      <button class="icon" data-back aria-label="返回">${iconBack()}</button>
+      <h1>互动</h1>
+      <span class="icon"></span>
+    </div>
+    <div class="cats">
+      <button type="button" data-go="likeCollect"><span class="qico star"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.6 14.4 9l5.8.5-4.4 3.8 1.4 5.6L12 16.6 6.8 18.9l1.4-5.6L3.8 9.5 9.6 9z"/></svg><i class="badge">1</i></span>点赞收藏</button>
+      <button type="button" data-go="comment"><span class="qico chat"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 6h14v9H9l-4 3V6z"/></svg>${hasUnread(commentUnread) ? `<i class="badge">${unreadSum(commentUnread)}</i>` : ""}</span>评论</button>
+      <button type="button" data-go="follow"><span class="qico heart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-9.1C5 8 7 6.2 9.2 6.2c1.3 0 2.4.6 2.8 1.6.4-1 1.5-1.6 2.8-1.6C17 6.2 19 8 19 10.9 19 15.6 12 20 12 20z"/></svg><i class="badge">23</i></span>关注</button>
+      <button type="button" data-go="more"><span class="qico more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span>更多</button>
+    </div>
+    <div class="scroller feed">${list.map(row).join("")}</div>
+  </div>`;
+}
+
+function likeCollectPage() {
+  const list = LIKECOLLECT.filter(item => item.src === likeSrc);
+  return `<div class="view">
+    <div class="topbar"><button class="icon" data-back aria-label="返回">${iconBack()}</button><h1>点赞收藏</h1><span class="icon"></span></div>
+    ${tabsBar(LIKE_SRC, likeSrc, "like", likeUnread)}
+    <div class="scroller feed">${list.map(row).join("") || `<div class="empty">木有消息啦~~~</div>`}</div>
+  </div>`;
+}
+
+function commentPage() {
+  const list = COMMENTS.filter(item => item.src === commentSrc);
+  return `<div class="view">
+    <div class="topbar"><button class="icon" data-back aria-label="返回">${iconBack()}</button><h1>评论</h1><span class="icon"></span></div>
+    ${tabsBar(LIKE_SRC, commentSrc, "comment", commentUnread)}
+    <div class="scroller feed">${list.map(row).join("") || `<div class="empty">木有消息啦~~~</div>`}</div>
+  </div>`;
+}
+
+function morePage() {
+  const list = MORE[moreSrc] || [];
+  return `<div class="view">
+    <div class="topbar"><button class="icon" data-back aria-label="返回">${iconBack()}</button><h1>更多</h1><span class="icon"></span></div>
+    ${tabsBar(MORE_SRC, moreSrc, "more", moreUnread)}
+    <div class="scroller feed">${list.map(row).join("") || `<div class="empty">木有消息啦~~~</div>`}</div>
+  </div>`;
+}
+
+function listPage(title, list) {
+  return `<div class="view">
+    <div class="topbar"><button class="icon" data-back aria-label="返回">${iconBack()}</button><h1>${title}</h1><span class="icon"></span></div>
+    <div class="scroller feed">${list.map(row).join("") || `<div class="empty">木有消息啦~~~</div>`}</div>
+  </div>`;
+}
+
+function tabPage(title) {
+  return `<div class="view">
+    <div class="scroller"><div class="placeholder">${title}页先按当前底栏还原，消息通知从「我的」进入。</div></div>
+    ${tabbar()}
+  </div>`;
+}
+
+function parentPage() {
+  if (["likeCollect", "comment", "follow", "more"].includes(page)) return "interact";
+  if (["official", "editor", "mention"].includes(page)) return "notify";
+  if (["interact", "notify", "income"].includes(page)) return "mine";
+  return "mine";
+}
+
+function render() {
+  document.getElementById("screen").classList.toggle("dark", night);
+  document.body.classList.toggle("night", night);
+  document.getElementById("statusBar").classList.toggle("plain", page !== "mine" && tab === "mine");
+  let html = "";
+  if (tab !== "mine" && page === "mine") {
+    html = tabPage({ home: "首页", shelf: "书架", plaza: "角色广场", write: "写作" }[tab]);
+  } else if (page === "mine") html = minePage();
+  else if (page === "notify") html = notifyPage();
+  else if (page === "interact") html = interactPage();
+  else if (page === "likeCollect") html = likeCollectPage();
+  else if (page === "comment") html = commentPage();
+  else if (page === "follow") html = listPage("关注", FOLLOW);
+  else if (page === "more") html = morePage();
+  else if (page === "official") html = listPage("官方消息", LISTS.official);
+  else if (page === "editor") html = listPage("编辑消息", LISTS.editor);
+  else if (page === "mention") html = listPage("有人@你", LISTS.mention);
+  else if (page === "income") html = listPage("收益", LISTS.income);
+  document.getElementById("stage").innerHTML = html;
+  bind();
+}
+
+function bind() {
+  const stage = document.getElementById("stage");
+  stage.querySelectorAll("[data-back]").forEach(el => el.addEventListener("click", () => {
+    page = parentPage();
+    render();
+  }));
+  stage.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => {
+    page = el.dataset.go;
+    tab = "mine";
+    if (page === "likeCollect") { likeSrc = "社区"; likeUnread[likeSrc] = 0; }
+    if (page === "comment") { commentSrc = "书籍"; commentUnread[commentSrc] = 0; }
+    if (page === "more") { moreSrc = "标签"; moreUnread[moreSrc] = 0; }
+    render();
+  }));
+  stage.querySelectorAll("[data-tab]").forEach(el => el.addEventListener("click", () => {
+    tab = el.dataset.tab;
+    page = "mine";
+    render();
+  }));
+  stage.querySelectorAll("[data-toast]").forEach(el => el.addEventListener("click", () => toast(el.dataset.toast)));
+  stage.querySelectorAll("[data-like]").forEach(el => el.addEventListener("click", () => { likeSrc = el.dataset.like; likeUnread[likeSrc] = 0; render(); }));
+  stage.querySelectorAll("[data-comment]").forEach(el => el.addEventListener("click", () => { commentSrc = el.dataset.comment; commentUnread[commentSrc] = 0; render(); }));
+  stage.querySelectorAll("[data-more]").forEach(el => el.addEventListener("click", () => { moreSrc = el.dataset.more; moreUnread[moreSrc] = 0; render(); }));
+  const nightBtn = document.getElementById("nightBtn");
+  if (nightBtn) nightBtn.addEventListener("click", () => { night = !night; render(); });
+}
+
+render();
+</script>
+</body>
+</html>
